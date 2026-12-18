@@ -32,6 +32,33 @@ export async function expectAnonymousLoginForm(page: Page) {
   await expect(page.getByTestId('login-handle-input')).toBeVisible({ timeout: 15_000 })
 }
 
+/**
+ * After session auth settles, the login route shows either the form or redirects
+ * into the shell; a one-shot `isVisible()` can run in the gap (no form, no shell).
+ */
+export async function waitForLoginRouteReady(page: Page): Promise<'form' | 'shell'> {
+  const loginInput = page.getByTestId('login-handle-input')
+  const sessionHandle = page.getByTestId('session-handle')
+  let surface: 'form' | 'shell' = 'form'
+  await expect
+    .poll(
+      async () => {
+        if (await sessionHandle.isVisible()) {
+          surface = 'shell'
+          return 'shell'
+        }
+        if (await loginInput.isVisible()) {
+          surface = 'form'
+          return 'form'
+        }
+        return null
+      },
+      { timeout: 15_000 },
+    )
+    .not.toBeNull()
+  return surface
+}
+
 export async function loginAsAdmin(
   page: Page,
   password: string,
@@ -39,11 +66,12 @@ export async function loginAsAdmin(
 ): Promise<void> {
   await page.goto('/login', { waitUntil: 'domcontentloaded' })
   await waitForSessionAuthSettled(page)
-  const loginInput = page.getByTestId('login-handle-input')
-  if (!(await loginInput.isVisible())) {
+  const surface = await waitForLoginRouteReady(page)
+  if (surface === 'shell') {
     await expectLoggedInAs(page, handle)
     return
   }
+  const loginInput = page.getByTestId('login-handle-input')
   await loginInput.fill(handle)
   await page.getByLabel(/password|密码/i).fill(password)
   await page.getByRole('button', { name: /login|登录/i }).click()
