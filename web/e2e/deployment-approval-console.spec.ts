@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto'
 
 import type { Page } from '@playwright/test'
 
-import { expectLoggedInAs } from './helpers/session'
+import { expectAnonymousLoginForm, expectLoggedInAs } from './helpers/session'
 import { refreshRepoAndOpenDelivery } from './helpers/delivery'
 import { goRepoPulls } from './helpers/navigation'
 import { createIssueViaUi } from './helpers/issues'
@@ -19,9 +19,9 @@ const adminPassword = process.env.MUSEHUB_BOOTSTRAP_ADMIN_PASSWORD
 const apiBase = process.env.MUSEHUB_E2E_API ?? 'http://127.0.0.1:8080'
 
 async function fillLoginForm(page: Page, handle: string, pass: string) {
-  const loginForm = page.locator('form').filter({ has: page.getByTestId('login-handle-input') })
-  await loginForm.getByLabel(/password|密码/i).fill(pass)
+  await expectAnonymousLoginForm(page)
   await page.getByTestId('login-handle-input').fill(handle)
+  await page.getByLabel(/password|密码/i).fill(pass)
 }
 
 async function loginCookie(handle: string, pass: string) {
